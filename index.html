@@ -55,9 +55,9 @@ function run(enc){
     for(var i=0;i<L.length;i++)nums.push(L.charCodeAt(i)-64);
     steps+='Letters: '+L+'\nNumbers: '+nums.join(', ')+'\n';
   }else{
-    var h=inp.match(/-?[0-9a-fA-F]+/g)||[];
-    nums=h.map(function(x){return parseInt(x,16)});
-    if(!nums.length||nums.length%2){show('Need an even count of hex values, like 21 11 20 12.',1);return}
+    var hs=inp.replace(/\s+/g,'');
+    if(!/^[0-9a-fA-F]+$/.test(hs)||hs.length%4){show('Hex must be 0-9, A-F, with 4 digits per letter pair, like 2111 2012.',1);return}
+    nums=hs.match(/.{2}/g).map(function(x){return parseInt(x,16)});
     steps+='Hex to numbers: '+nums.join(', ')+'\nInverse key: ['+K[0]+' '+K[1]+'; '+K[2]+' '+K[3]+']\n';
   }
   var out=[];
@@ -68,7 +68,8 @@ function run(enc){
   }
   var res;
   if(enc){
-    res=out.map(hex).join(' ');
+    if(out.some(function(v){return v<0})){show('This key gives negative numbers, so it cannot be written as hex. Use a key with no negatives.',1);return}
+    res=out.map(hex).join('');
     steps+='In hex: '+res+'\n';
   }else{
     var ok=out.every(function(v){return v>=1&&v<=26});
