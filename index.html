@@ -11,6 +11,7 @@ button{padding:10px 16px;font-size:16px;background:#0f766e;color:#fff;border:0;b
 .hint{font-size:13px;color:#555;margin-top:3px}
 #out{background:#f1f5f4;padding:10px;min-height:40px;white-space:pre-wrap;word-break:break-all;border-radius:4px;font-family:monospace;font-size:18px}
 #steps{font-size:14px;color:#444;white-space:pre-wrap;font-family:monospace}
+#adv{font-size:13px;color:#0f766e;cursor:pointer}
 .err{color:#b91c1c}
 </style></head><body>
 <h1>Matrix Encrypter / Decrypter</h1>
@@ -20,12 +21,14 @@ button{padding:10px 16px;font-size:16px;background:#0f766e;color:#fff;border:0;b
 <input id="key" value="21:11" autocomplete="off">
 <div class="hint">ab:cd means the matrix [a b; c d]. Example 21:11 is [2 1; 1 1]. Determinant must be 1 or -1 (needed to decrypt). For numbers above 9 use commas, like 10,3:3,1.</div>
 <p><button onclick="run(true)">Encrypt</button><button onclick="run(false)">Decrypt</button></p>
+<div style="margin:2px 0 0"><a id="adv" onclick="return toggleAdv(event)">Advanced</a></div>
 <div class="hint">To decrypt, put the hex output in the Message box and press Decrypt with the same key.</div>
 <label>Result</label><div id="out"></div>
-<label>Steps</label><div id="steps"></div>
+<div id="proc" style="display:none"><label>Steps</label><div id="steps"></div></div>
 <script>
 // A=1 ... Z=26. Letters are taken in pairs as column vectors, cipher = K * vector, shown in hexadecimal.
 var $=function(i){return document.getElementById(i)};
+function toggleAdv(e){e.preventDefault();var p=$('proc');p.style.display=p.style.display==='none'?'block':'none';return false}
 function show(t,e){$('out').innerHTML=e?'<span class="err">'+t+'</span>':t}
 function parseKey(s){
   var rows=s.trim().split(':');
