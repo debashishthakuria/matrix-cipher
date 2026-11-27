@@ -26,7 +26,7 @@ button{padding:10px 16px;font-size:16px;background:#0f766e;color:#fff;border:0;b
 <label>Result</label><div id="out"></div>
 <div id="proc" style="display:none"><label>Full working</label><div id="steps"></div></div>
 <script>
-// A=1 ... Z=26. Letters are taken in pairs as column vectors, cipher = K * vector, shown in hexadecimal.
+// A=1 ... Z=26, each number doubled (A=2 ... Z=52) before the matrix step. Letters are taken in pairs as column vectors, cipher = K * vector, shown in hexadecimal.
 var $=function(i){return document.getElementById(i)};
 function toggleAdv(e){e.preventDefault();var p=$('proc');p.style.display=p.style.display==='none'?'block':'none';if(p.style.display==='block'&&!$('steps').textContent)$('steps').textContent='Press Encrypt or Decrypt to see the full working here.';return false}
 function show(t,e){$('out').innerHTML=e?'<span class="err">'+t+'</span>':t}
@@ -61,9 +61,9 @@ function run(enc){
     if(!L){show('Type some letters, no spaces.',1);return}
     var padded=L.length%2===1;
     if(padded)L+='X';
-    for(var i=0;i<L.length;i++)nums.push(L.charCodeAt(i)-64);
-    steps+='Step 1: Turn each letter into a number (A=1, B=2, ..., Z=26)\n';
-    steps+=L.split('').map(function(c){return c+' = '+(c.charCodeAt(0)-64)}).join(',  ')+'\n';
+    for(var i=0;i<L.length;i++)nums.push((L.charCodeAt(i)-64)*2);
+    steps+='Step 1: Turn each letter into a number, then double it (A=1×2=2, B=2×2=4, ..., Z=26×2=52)\n';
+    steps+=L.split('').map(function(c){return c+' = '+(c.charCodeAt(0)-64)+' × 2 = '+((c.charCodeAt(0)-64)*2)}).join(',  ')+'\n';
     if(padded)steps+='(Odd number of letters, so an X is added at the end)\n';
     steps+='\n';
   }else{
@@ -92,10 +92,10 @@ function run(enc){
     steps+=out.map(function(v){return v+' = '+Math.floor(v/16)+'×16 + '+(v%16)+' → '+hex(v)}).join('\n')+'\n\n';
     steps+='Step 4: Join the hex values together\n'+res+'\n';
   }else{
-    var ok=out.every(function(v){return v>=1&&v<=26});
-    res=ok?out.map(function(v){return String.fromCharCode(64+v)}).join(''):'Not valid letters (wrong key?): '+out.join(', ');
-    steps+='Step 3: Turn each number back into a letter (1=A, 2=B, ..., 26=Z)\n';
-    steps+=out.map(function(v){return(v>=1&&v<=26)?v+' = '+String.fromCharCode(64+v):v+' = ?'}).join(',  ')+'\n\n';
+    var ok=out.every(function(v){return v>=2&&v<=52&&v%2===0});
+    res=ok?out.map(function(v){return String.fromCharCode(64+v/2)}).join(''):'Not valid letters (wrong key?): '+out.join(', ');
+    steps+='Step 3: Halve each number back (the alphabet numbers were doubled at the start), then turn it into a letter (1=A, 2=B, ..., 26=Z)\n';
+    steps+=out.map(function(v){return(v>=2&&v<=52&&v%2===0)?v+' ÷ 2 = '+(v/2)+' = '+String.fromCharCode(64+v/2):v+' = ?'}).join(',  ')+'\n\n';
     steps+='Result: '+res+'\n';
   }
   show(res,0);$('steps').textContent=steps;
