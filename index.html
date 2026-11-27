@@ -12,14 +12,24 @@ button{padding:10px 16px;font-size:16px;background:#0f766e;color:#fff;border:0;b
 #out{background:#f1f5f4;padding:10px;min-height:40px;white-space:pre-wrap;word-break:break-all;border-radius:4px;font-family:monospace;font-size:18px}
 #steps{font-size:14px;color:#444;white-space:pre-wrap;font-family:monospace}
 #adv{font-size:13px;color:#0f766e;cursor:pointer}
+.qk{color:#0f766e;cursor:pointer;text-decoration:underline;margin-right:8px;font-family:monospace;font-size:15px}
+select{font-size:20px;padding:6px;font-family:monospace}
 .err{color:#b91c1c}
 </style></head><body>
 <h1>Matrix Encrypter / Decrypter</h1>
 <label>Message (no spaces)</label>
 <input id="msg" autocomplete="off">
-<label>Key (2x2 matrix, type as ab:cd)</label>
-<input id="key" autocomplete="off">
-<div class="hint">ab:cd means the matrix [a b; c d]. Example 21:11 is [2 1; 1 1]. Determinant must be 1 or -1 (needed to decrypt). For numbers above 9 use commas, like 10,3:3,1.</div>
+<label>Key (2x2 matrix)</label>
+<input id="key" type="hidden" value="">
+<div id="kp" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+<div style="display:grid;grid-template-columns:auto auto;gap:6px;padding:8px 12px;border-left:3px solid #222;border-right:3px solid #222">
+<select id="k1" onchange="kchg()"></select><select id="k2" onchange="kchg()"></select>
+<select id="k3" onchange="kchg()"></select><select id="k4" onchange="kchg()"></select>
+</div>
+<div id="kstat" style="font-size:15px;font-weight:bold"></div>
+</div>
+<div class="hint"><b>Key rule:</b> pick four digits a b / c d. The determinant a&times;d &minus; b&times;c must be <b>1 or -1</b>, otherwise the message cannot be decrypted. The status next to the boxes tells you if your key is valid.</div>
+<div class="hint">Quick valid keys: <a class="qk" onclick="setk(2,1,1,1)">21:11</a> <a class="qk" onclick="setk(3,2,1,1)">32:11</a> <a class="qk" onclick="setk(5,3,2,1)">53:21</a> <a class="qk" onclick="setk(1,1,0,1)">11:01</a> <a class="qk" onclick="setk(3,1,2,1)">31:21</a> <a class="qk" onclick="setk(7,3,2,1)">73:21</a></div>
 <p><button onclick="run(true)">Encrypt</button><button onclick="run(false)">Decrypt</button></p>
 <div style="margin:2px 0 0"><a id="adv" onclick="return toggleAdv(event)">Advanced</a></div>
 <div class="hint">To decrypt, put the hex output in the Message box and press Decrypt with the same key.</div>
@@ -28,6 +38,12 @@ button{padding:10px 16px;font-size:16px;background:#0f766e;color:#fff;border:0;b
 <script>
 // A=1 ... Z=26, each number doubled (A=2 ... Z=52) before the matrix step. Letters are taken in pairs as column vectors, cipher = K * vector, shown in hexadecimal.
 var $=function(i){return document.getElementById(i)};
+(function(){['k1','k2','k3','k4'].forEach(function(id,i){var e=document.getElementById(id);for(var n=0;n<=9;n++)e.add(new Option(n,n));e.value=[1,0,0,1][i]});})();
+function kchg(){var a=+$('k1').value,b=+$('k2').value,c=+$('k3').value,d=+$('k4').value,det=a*d-b*c,ok=det===1||det===-1;
+$('key').value=a+','+b+':'+c+','+d;
+$('kstat').innerHTML='Determinant = '+a+'&times;'+d+' &minus; '+b+'&times;'+c+' = '+det+'<br>'+(ok?'<span style="color:#15803d">Valid key</span>':'<span class="err">Not valid, needs 1 or -1</span>')}
+function setk(a,b,c,d){$('k1').value=a;$('k2').value=b;$('k3').value=c;$('k4').value=d;kchg()}
+kchg();
 function toggleAdv(e){e.preventDefault();var p=$('proc');p.style.display=p.style.display==='none'?'block':'none';if(p.style.display==='block'&&!$('steps').textContent)$('steps').textContent='Press Encrypt or Decrypt to see the full working here.';return false}
 function show(t,e){$('out').innerHTML=e?'<span class="err">'+t+'</span>':t}
 function parseKey(s){
@@ -48,7 +64,7 @@ function hexDig(c){c=c.toUpperCase();return c>='A'?(c.charCodeAt(0)-55):(+c)}
 function run(enc){
   $('steps').textContent='';
   var k=parseKey($('key').value);
-  if(!k){show('Key format is ab:cd, like 21:11.',1);return}
+  if(!k){show('Pick a key first.',1);return}
   var det=k[0]*k[3]-k[1]*k[2];
   if(det!==1&&det!==-1){show('Determinant is '+det+'. Use a key with determinant 1 or -1.',1);return}
   var K=enc?k:[k[3]*det,-k[1]*det,-k[2]*det,k[0]*det];
