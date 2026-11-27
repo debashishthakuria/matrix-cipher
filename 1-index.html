@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Matrix Encrypter / Decrypter</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:560px;margin:24px auto;padding:0 14px;color:#222}
+h1{font-size:22px;color:#0f766e}
+label{display:block;margin:14px 0 4px;font-weight:bold}
+textarea{width:100%;box-sizing:border-box;padding:8px;font-size:16px}
+input[type=number]{width:60px;padding:6px;font-size:16px;text-align:center}
+select,button{padding:8px 12px;font-size:16px}
+button{background:#0f766e;color:#fff;border:0;border-radius:4px;margin-right:6px;cursor:pointer}
+.m{display:inline-block;border-left:2px solid #333;border-right:2px solid #333;padding:4px 8px}
+#out{background:#f1f5f4;padding:10px;min-height:40px;white-space:pre-wrap;word-break:break-all;border-radius:4px}
+#steps{font-size:14px;color:#444;white-space:pre-wrap}
+.err{color:#b91c1c}
+</style></head><body>
+<h1>Matrix Encrypter / Decrypter</h1>
+<label>Key matrix (2x2)</label>
+<div class="m"><input type="number" id="a" value="2"> <input type="number" id="b" value="1"><br>
+<input type="number" id="c" value="1"> <input type="number" id="d" value="1"></div>
+<div style="font-size:13px;color:#555;margin-top:4px">Determinant must be 1 or -1 so the inverse has whole numbers (default [2 1; 1 1]).</div>
+<label>Mode</label>
+<select id="mode"><option value="plain">Plain numbers (as in the project)</option><option value="mod">Hill cipher, mod 26 (letters out)</option></select>
+<label>Text (to encrypt) or numbers/letters (to decrypt)</label>
+<textarea id="inp" rows="3">PANDU COLLEGE</textarea>
+<p><button onclick="run(true)">Encrypt</button><button onclick="run(false)">Decrypt</button></p>
+<label>Result</label><div id="out"></div>
+<label>Steps</label><div id="steps"></div>
+<script>
+// A=1 ... Z=26. Pairs of letters become column vectors; cipher = K * vector.
+var $=function(i){return document.getElementById(i)};
+function mod(n){return ((n%26)+26)%26}
+function show(t,e){$('out').innerHTML=e?'<span class="err">'+t+'</span>':t;}
+function run(enc){
+  var a=+$('a').value,b=+$('b').value,c=+$('c').value,d=+$('d').value,m=$('mode').value==='mod';
+  var det=a*d-b*c; $('steps').textContent='';
+  if(det!==1&&det!==-1){show('Determinant is '+det+'. Use a key with determinant 1 or -1.',1);return}
+  var K=enc?[a,b,c,d]:[d*det,-b*det,-c*det,a*det];
+  var inp=$('inp').value, nums=[], steps='';
+  if(enc){
+    var L=inp.toUpperCase().replace(/[^A-Z]/g,'');
+    if(!L){show('Type some letters.',1);return}
+    if(L.length%2)L+='X';
+    for(var i=0;i<L.length;i++)nums.push(L.charCodeAt(i)-64);
+    steps+='Letters: '+L+'\nNumbers: '+nums.join(', ')+'\n';
+  }else{
+    var t=inp.trim();
+    if(/[A-Za-z]/.test(t)){
+      var L2=t.toUpperCase().replace(/[^A-Z]/g,'');
+      for(var j=0;j<L2.length;j++)nums.push(L2.charCodeAt(j)-64);
+    }else nums=(t.match(/-?\d+/g)||[]).map(Number);
+    if(!nums.length||nums.length%2){show('Need an even count of numbers/letters.',1);return}
+    steps+='Using inverse key ['+K[0]+' '+K[1]+'; '+K[2]+' '+K[3]+']\n';
+  }
+  var out=[];
+  for(var k=0;k<nums.length;k+=2){
+    var x=nums[k],y=nums[k+1];
+    var r1=K[0]*x+K[1]*y,r2=K[2]*x+K[3]*y;
+    if(m){r1=mod(r1);r2=mod(r2);if(!r1)r1=26;if(!r2)r2=26}
+    steps+='['+x+', '+y+'] -> ['+r1+', '+r2+']\n';
+    out.push(r1,r2);
+  }
+  var res;
+  if(m||!enc){
+    var ok=out.every(function(v){return v>=1&&v<=26});
+    res=ok?out.map(function(v){return String.fromCharCode(64+v)}).join(''):out.join(', ');
+    if(!enc&&!ok)res+='  (not valid letters: wrong key or mode?)';
+  }else res=out.join(', ');
+  if(enc&&m)res=out.map(function(v){return String.fromCharCode(64+v)}).join('');
+  show(res);$('steps').textContent=steps;
+}
+</script></body></html>
