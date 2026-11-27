@@ -16,19 +16,19 @@ button{padding:10px 16px;font-size:16px;background:#0f766e;color:#fff;border:0;b
 </style></head><body>
 <h1>Matrix Encrypter / Decrypter</h1>
 <label>Message (no spaces)</label>
-<input id="msg" value="PANDUCOLLEGE" autocomplete="off">
+<input id="msg" autocomplete="off">
 <label>Key (2x2 matrix, type as ab:cd)</label>
-<input id="key" value="21:11" autocomplete="off">
+<input id="key" autocomplete="off">
 <div class="hint">ab:cd means the matrix [a b; c d]. Example 21:11 is [2 1; 1 1]. Determinant must be 1 or -1 (needed to decrypt). For numbers above 9 use commas, like 10,3:3,1.</div>
 <p><button onclick="run(true)">Encrypt</button><button onclick="run(false)">Decrypt</button></p>
 <div style="margin:2px 0 0"><a id="adv" onclick="return toggleAdv(event)">Advanced</a></div>
 <div class="hint">To decrypt, put the hex output in the Message box and press Decrypt with the same key.</div>
 <label>Result</label><div id="out"></div>
-<div id="proc" style="display:none"><label>Steps</label><div id="steps"></div></div>
+<div id="proc" style="display:none"><label>Full working</label><div id="steps"></div></div>
 <script>
 // A=1 ... Z=26. Letters are taken in pairs as column vectors, cipher = K * vector, shown in hexadecimal.
 var $=function(i){return document.getElementById(i)};
-function toggleAdv(e){e.preventDefault();var p=$('proc');p.style.display=p.style.display==='none'?'block':'none';return false}
+function toggleAdv(e){e.preventDefault();var p=$('proc');p.style.display=p.style.display==='none'?'block':'none';if(p.style.display==='block'&&!$('steps').textContent)$('steps').textContent='Press Encrypt or Decrypt to see the full working here.';return false}
 function show(t,e){$('out').innerHTML=e?'<span class="err">'+t+'</span>':t}
 function parseKey(s){
   var rows=s.trim().split(':');
@@ -43,6 +43,8 @@ function parseKey(s){
   return v;
 }
 function hex(n){var h=Math.abs(n).toString(16).toUpperCase();if(h.length<2)h='0'+h;return(n<0?'-':'')+h}
+function t(a,b){return(a<0?'('+a+')':a)+'×'+(b<0?'('+b+')':b)}
+function hexDig(c){c=c.toUpperCase();return c>='A'?(c.charCodeAt(0)-55):(+c)}
 function run(enc){
   $('steps').textContent='';
   var k=parseKey($('key').value);
@@ -51,32 +53,50 @@ function run(enc){
   if(det!==1&&det!==-1){show('Determinant is '+det+'. Use a key with determinant 1 or -1.',1);return}
   var K=enc?k:[k[3]*det,-k[1]*det,-k[2]*det,k[0]*det];
   var inp=$('msg').value.trim(),nums=[],steps='';
+  steps+='Key matrix:\n  ['+k[0]+' '+k[1]+']\n  ['+k[2]+' '+k[3]+']\n';
+  steps+='Determinant = ('+k[0]+'×'+k[3]+') - ('+k[1]+'×'+k[2]+') = '+det+'   (must be 1 or -1, so it can be decrypted)\n\n';
+  if(!enc)steps+='Inverse key = determinant × [d -b; -c a]\n            = '+det+' × ['+k[3]+' '+(-k[1])+'; '+(-k[2])+' '+k[0]+']\n            = ['+K[0]+' '+K[1]+'; '+K[2]+' '+K[3]+']\n\n';
   if(enc){
     var L=inp.toUpperCase().replace(/[^A-Z]/g,'');
     if(!L){show('Type some letters, no spaces.',1);return}
-    if(L.length%2)L+='X';
+    var padded=L.length%2===1;
+    if(padded)L+='X';
     for(var i=0;i<L.length;i++)nums.push(L.charCodeAt(i)-64);
-    steps+='Letters: '+L+'\nNumbers: '+nums.join(', ')+'\n';
+    steps+='Step 1: Turn each letter into a number (A=1, B=2, ..., Z=26)\n';
+    steps+=L.split('').map(function(c){return c+' = '+(c.charCodeAt(0)-64)}).join(',  ')+'\n';
+    if(padded)steps+='(Odd number of letters, so an X is added at the end)\n';
+    steps+='\n';
   }else{
     var hs=inp.replace(/\s+/g,'');
-    if(!/^[0-9a-fA-F]+$/.test(hs)||hs.length%4){show('Hex must be 0-9, A-F, with 4 digits per letter pair, like 2111 2012.',1);return}
-    nums=hs.match(/.{2}/g).map(function(x){return parseInt(x,16)});
-    steps+='Hex to numbers: '+nums.join(', ')+'\nInverse key: ['+K[0]+' '+K[1]+'; '+K[2]+' '+K[3]+']\n';
+    if(!/^[0-9a-fA-F]+$/.test(hs)||hs.length%4){show('Hex must be 0-9, A-F, with 4 digits per letter pair, like 21112012.',1);return}
+    var chunks=hs.match(/.{2}/g);
+    nums=chunks.map(function(x){return parseInt(x,16)});
+    steps+='Step 1: Turn the hex back into numbers (each pair of digits: first digit ×16 + second digit; A=10, B=11, ..., F=15)\n';
+    steps+=chunks.map(function(x,i){return x+' → '+hexDig(x[0])+'×16 + '+hexDig(x[1])+' = '+nums[i]}).join('\n')+'\n\n';
   }
+  steps+='Step 2: Multiply the '+(enc?'key':'inverse key')+' matrix by each pair of numbers\n';
   var out=[];
   for(var j=0;j<nums.length;j+=2){
     var x=nums[j],y=nums[j+1],r1=K[0]*x+K[1]*y,r2=K[2]*x+K[3]*y;
-    steps+='['+x+', '+y+'] -> ['+r1+', '+r2+']\n';
+    steps+='\nPair '+(j/2+1)+': ('+x+', '+y+')\n';
+    steps+='  ['+K[0]+' '+K[1]+'] ['+x+']   ['+t(K[0],x)+' + '+t(K[1],y)+']   ['+r1+']\n';
+    steps+='  ['+K[2]+' '+K[3]+']×['+y+'] = ['+t(K[2],x)+' + '+t(K[3],y)+'] = ['+r2+']\n';
     out.push(r1,r2);
   }
+  steps+='\n';
   var res;
   if(enc){
     if(out.some(function(v){return v<0})){show('This key gives negative numbers, so it cannot be written as hex. Use a key with no negatives.',1);return}
     res=out.map(hex).join('');
-    steps+='In hex: '+res+'\n';
+    steps+='Step 3: Write each number in hexadecimal (divide by 16: quotient, then remainder; 10=A, 11=B, ..., 15=F)\n';
+    steps+=out.map(function(v){return v+' = '+Math.floor(v/16)+'×16 + '+(v%16)+' → '+hex(v)}).join('\n')+'\n\n';
+    steps+='Step 4: Join the hex values together\n'+res+'\n';
   }else{
     var ok=out.every(function(v){return v>=1&&v<=26});
     res=ok?out.map(function(v){return String.fromCharCode(64+v)}).join(''):'Not valid letters (wrong key?): '+out.join(', ');
+    steps+='Step 3: Turn each number back into a letter (1=A, 2=B, ..., 26=Z)\n';
+    steps+=out.map(function(v){return(v>=1&&v<=26)?v+' = '+String.fromCharCode(64+v):v+' = ?'}).join(',  ')+'\n\n';
+    steps+='Result: '+res+'\n';
   }
   show(res,0);$('steps').textContent=steps;
 }
