@@ -9,7 +9,7 @@ label{display:block;margin:14px 0 4px;font-weight:bold}
 input,textarea{width:100%;box-sizing:border-box;padding:8px;font-size:18px;font-family:monospace}
 button{padding:10px 16px;font-size:16px;background:#0f766e;color:#fff;border:0;border-radius:4px;margin-right:6px;cursor:pointer}
 .hint{font-size:13px;color:#555;margin-top:3px}
-#out{background:#f1f5f4;padding:10px;min-height:40px;white-space:pre-wrap;word-break:break-all;border-radius:4px;font-family:monospace;font-size:18px}
+#out,#out2{background:#f1f5f4;padding:10px;min-height:40px;white-space:pre-wrap;word-break:break-all;border-radius:4px;font-family:monospace;font-size:18px}
 #steps{font-size:14px;color:#444;white-space:pre-wrap;font-family:monospace}
 #adv{font-size:13px;color:#0f766e;cursor:pointer}
 .qk{color:#0f766e;cursor:pointer;text-decoration:underline;margin-right:8px;font-family:monospace;font-size:15px}
@@ -33,7 +33,9 @@ select{font-size:20px;padding:6px;font-family:monospace}
 <p><button onclick="run(true)">Encrypt</button><button onclick="run(false)">Decrypt</button></p>
 <div style="margin:2px 0 0"><a id="adv" onclick="return toggleAdv(event)">Advanced</a></div>
 <div class="hint">To decrypt, put the hex output in the Message box and press Decrypt with the same key.</div>
+<div class="hint" style="margin-top:6px"><label style="font-weight:normal;margin:0"><input type="checkbox" id="ascii" style="width:auto"> The Message box holds the letters / ASCII-hex code (the extra step), not plain hex</label></div>
 <label>Result</label><div id="out"></div>
+<div id="out2wrap" style="display:none"><label>Extra step: same code as letters, then ASCII in hex</label><div id="out2"></div><div class="hint">Each cipher number becomes two letters (1 = AA, 2 = AB, ..., 26 = AZ, 27 = BA, ...). Then each letter is stored as its ASCII code (A = 65, B = 66, ..., Z = 90), written in hex (41, 42, ..., 5A). To decrypt this form, copy the ASCII hex into the Message box, tick the checkbox above, and press Decrypt with the same key.</div></div>
 <div id="proc" style="display:none"><label>Full working</label><div id="steps"></div></div>
 <script>
 // A=1 ... Z=26. Letters are taken in pairs as column vectors, cipher = K * vector, shown in hexadecimal.
@@ -63,6 +65,7 @@ function t(a,b){return(a<0?'('+a+')':a)+'×'+(b<0?'('+b+')':b)}
 function hexDig(c){c=c.toUpperCase();return c>='A'?(c.charCodeAt(0)-55):(+c)}
 function run(enc){
   $('steps').textContent='';
+  $('out2wrap').style.display='none';
   var k=parseKey($('key').value);
   if(!k){show('Pick a key first.',1);return}
   var det=k[0]*k[3]-k[1]*k[2];
@@ -84,11 +87,26 @@ function run(enc){
     steps+='\n';
   }else{
     var hs=inp.replace(/\s+/g,'');
-    if(!/^[0-9a-fA-F]+$/.test(hs)||hs.length%4){show('Hex must be 0-9, A-F, with 4 digits per letter pair, like 21112012.',1);return}
-    var chunks=hs.match(/.{2}/g);
-    nums=chunks.map(function(x){return parseInt(x,16)});
-    steps+='Step 1: Turn the hex back into numbers (each pair of digits: first digit ×16 + second digit; A=10, B=11, ..., F=15)\n';
-    steps+=chunks.map(function(x,i){return x+' → '+hexDig(x[0])+'×16 + '+hexDig(x[1])+' = '+nums[i]}).join('\n')+'\n\n';
+    if($('ascii').checked){
+      if(!/^[0-9a-fA-F]+$/.test(hs)||hs.length%8){show('ASCII-hex must be 0-9, A-F, with 8 digits per letter pair (4 per number), like 44454447.',1);return}
+      var quads=hs.match(/.{4}/g),badA=false;
+      nums=quads.map(function(q){
+        var c1=parseInt(q.substr(0,2),16),c2=parseInt(q.substr(2,2),16);
+        if(c1<65||c1>90||c2<65||c2>90)badA=true;
+        return (c1-65)*26+(c2-65)+1;
+      });
+      if(badA){show('Each ASCII-hex pair must be a letter code between 41 (A) and 5A (Z).',1);return}
+      steps+='Step 1a: Turn the ASCII-hex back into letters (41 = A, 42 = B, ..., 5A = Z)\n';
+      steps+=quads.map(function(q){return q+' → '+String.fromCharCode(parseInt(q.substr(0,2),16))+String.fromCharCode(parseInt(q.substr(2,2),16))}).join(',  ')+'\n';
+      steps+='Step 1b: Turn each pair of letters back into a number (first letter - A) ×26 + (second letter - A) + 1\n';
+      steps+=quads.map(function(q,i){var a1=q.substr(0,2),a2=q.substr(2,2),c1=parseInt(a1,16),c2=parseInt(a2,16);return String.fromCharCode(c1)+String.fromCharCode(c2)+' → '+(c1-65)+'×26 + '+(c2-65)+' + 1 = '+nums[i]}).join('\n')+'\n\n';
+    }else{
+      if(!/^[0-9a-fA-F]+$/.test(hs)||hs.length%4){show('Hex must be 0-9, A-F, with 4 digits per letter pair, like 21112012. If this is the letters / ASCII-hex code, tick the checkbox above the Result.',1);return}
+      var chunks=hs.match(/.{2}/g);
+      nums=chunks.map(function(x){return parseInt(x,16)});
+      steps+='Step 1: Turn the hex back into numbers (each pair of digits: first digit ×16 + second digit; A=10, B=11, ..., F=15)\n';
+      steps+=chunks.map(function(x,i){return x+' → '+hexDig(x[0])+'×16 + '+hexDig(x[1])+' = '+nums[i]}).join('\n')+'\n\n';
+    }
   }
   steps+='Step 2: Multiply the '+(enc?'key':'inverse key')+' matrix by each pair of numbers\n';
   var out=[];
@@ -108,6 +126,15 @@ function run(enc){
     steps+='Step 3: Write each number in hexadecimal (divide by 16: quotient, then remainder; 10=A, 11=B, ..., 15=F)\n';
     steps+=out.map(function(v){return v+' = '+Math.floor(v/16)+'×16 + '+(v%16)+' → '+hex(v)}).join('\n')+'\n\n';
     steps+='Step 4: Join the hex values together\n'+res+'\n';
+    var lets=out.map(function(v){var w=v-1;return String.fromCharCode(65+Math.floor(w/26))+String.fromCharCode(65+(w%26))}).join('');
+    var ahex='';for(var ai=0;ai<lets.length;ai++)ahex+=lets.charCodeAt(ai).toString(16).toUpperCase();
+    steps+='\nStep 5 (extra): Turn each number into two letters (1 = AA, 2 = AB, ..., 26 = AZ, 27 = BA, ...)\n';
+    steps+=out.map(function(v,i){return v+' → '+lets.substr(i*2,2)}).join(',  ')+'\n';
+    steps+='\nStep 6 (extra): Write each letter as its ASCII code in hex (A = 65 = 41, B = 66 = 42, ..., Z = 90 = 5A)\n';
+    steps+=lets.split('').map(function(c){return c+' = '+(c.charCodeAt(0))+' = '+(c.charCodeAt(0).toString(16).toUpperCase())}).join(',  ')+'\n';
+    steps+='\nJoined letters: '+lets+'\nJoined ASCII hex: '+ahex+'\n';
+    $('out2wrap').style.display='block';
+    $('out2').textContent='Letters: '+lets+'\nASCII hex: '+ahex;
   }else{
     var ok=out.every(function(v){return v>=1&&v<=26});
     res=ok?out.map(function(v){return String.fromCharCode(64+v)}).join(''):'Not valid letters (wrong key?): '+out.join(', ');
